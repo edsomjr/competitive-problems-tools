@@ -6,13 +6,22 @@
 
 _cp_tools2_classes() {
     local classes_dir=""
+    local bin_path=""
+    local bin_root=""
     local candidate file name
+
+    bin_path="$(command -v cp-tools2 2>/dev/null || true)"
+    if [[ -n "$bin_path" ]] && command -v readlink >/dev/null 2>&1; then
+        bin_root="$(dirname "$(readlink -f "$bin_path" 2>/dev/null || printf '%s' "$bin_path")")"
+    fi
 
     for candidate in \
         "${CP_TOOLS_CLASSES_DIR:-}" \
         "${CP_TOOLS_ROOT:+${CP_TOOLS_ROOT}/classes}" \
+        "${bin_root:+${bin_root}/classes}" \
         "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd)/classes" \
         "/usr/local/lib/cp-tools2/classes" \
+        "${HOME}/.local/lib/cp-tools2/classes" \
         "/usr/local/lib/cp-tools/classes"; do
         if [[ -n "$candidate" && -d "$candidate" ]]; then
             classes_dir="$candidate"
