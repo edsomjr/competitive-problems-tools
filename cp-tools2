@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+# Main entry point for cp-tools2 (Bash port of cp-tools).
+
+set -uo pipefail
+
+# Resolve the real directory containing this script (following symlinks).
+_cp_tools_resolve_root() {
+    local src="${BASH_SOURCE[0]}"
+    local dir
+
+    if command -v readlink >/dev/null 2>&1; then
+        src="$(readlink -f "$src" 2>/dev/null || printf '%s' "$src")"
+    else
+        while [[ -L "$src" ]]; do
+            dir="$(cd -P "$(dirname "$src")" && pwd)"
+            src="$(readlink "$src")"
+            [[ "$src" != /* ]] && src="${dir}/${src}"
+        done
+    fi
+
+    cd -P "$(dirname "$src")" && pwd
+}
+
+CP_TOOLS_ROOT="${CP_TOOLS_ROOT:-$(_cp_tools_resolve_root)}"
+CP_TOOLS_BASH_DIR="${CP_TOOLS_BASH_DIR:-${CP_TOOLS_ROOT}/bash}"
+
+if [[ ! -d "${CP_TOOLS_BASH_DIR}/lib" ]]; then
+    if [[ -d "/usr/local/lib/cp-tools2/bash/lib" ]]; then
+        CP_TOOLS_ROOT="/usr/local/lib/cp-tools2"
+        CP_TOOLS_BASH_DIR="${CP_TOOLS_ROOT}/bash"
+    else
+        printf 'cp-tools2: error: library directory not found at %s/lib\n' "$CP_TOOLS_BASH_DIR" >&2
+        exit 1
+    fi
+fi
+
+# Load shared libraries.
+# shellcheck source=bash/lib/common.sh
+source "${CP_TOOLS_BASH_DIR}/lib/common.sh"
+# shellcheck source=bash/lib/message.sh
+source "${CP_TOOLS_BASH_DIR}/lib/message.sh"
+# shellcheck source=bash/lib/cli.sh
+source "${CP_TOOLS_BASH_DIR}/lib/cli.sh"
+
+_cp_tools_is_command() {
+    local candidate="$1"
+    local cmd
+
+    for cmd in "${CP_TOOLS_COMMANDS[@]}"; do
+        if [[ "$cmd" == "$candidate" ]]; then
+            return 0
+        fi
+    done
+
+    return 1
+}
+
+_cp_tools_dispatch() {
+    local cmd="$1"
+    shift
+
+    local cmd_script="${CP_TOOLS_BASH_DIR}/commands/${cmd}.sh"
+    local cmd_func="cmd_${cmd}"
+
+    if [[ ! -r "$cmd_script" ]]; then
+        msg_failure "${CP_TOOLS_NAME}: command script not found for '${cmd}' (${cmd_script})"
+        return "$CP_TOOLS_ERR_GENERAL"
+    fi
+
+    # shellcheck disable=SC1090
+    source "$cmd_script"
+
+    if ! declare -F "$cmd_func" >/dev/null; then
+        msg_failure "${CP_TOOLS_NAME}: handler '${cmd_func}' not defined in '${cmd_script}'"
+        return "$CP_TOOLS_ERR_GENERAL"
+    fi
+
+    "$cmd_func" "$@"
+}
+
+main() {
+    if [[ $# -eq 0 ]]; then
+        cp_tools_usage
+        return "$CP_TOOLS_OK"
+    fi
+
+    local arg="$1"
+
+    # Global options when given before any command.
+    case "$arg" in
+        -h|--help)
+            cp_tools_help
+            return "$CP_TOOLS_OK"
+            ;;
+        -v|--version)
+            cp_tools_version
+            return "$CP_TOOLS_OK"
+            ;;
+        --)
+            shift
+            if [[ $# -eq 0 ]]; then
+                cp_tools_usage
+                return "$CP_TOOLS_OK"
+            fi
+            arg="$1"
+            ;;
+        -*)
+            # Support grouped short options such as -hv (first valid flag wins).
+            if [[ "$arg" =~ ^-[hv][hv]*$ ]]; then
+                case "${arg:1:1}" in
+                    h)
+                        cp_tools_help
+                        return "$CP_TOOLS_OK"
+                        ;;
+                    v)
+                        cp_tools_version
+                        return "$CP_TOOLS_OK"
+                        ;;
+                esac
+            fi
+            msg_failure "${CP_TOOLS_NAME}: invalid option '${arg}'"
+            cp_tools_help >&2
+            return "$CP_TOOLS_ERR_INVALID_OPTION"
+            ;;
+    esac
+
+    if _cp_tools_is_command "$arg"; then
+        shift
+        _cp_tools_dispatch "$arg" "$@"
+        return $?
+    fi
+
+    msg_failure "${CP_TOOLS_NAME}: invalid command '${arg}'"
+    cp_tools_help >&2
+    return "$CP_TOOLS_ERR_INVALID_COMMAND"
+}
+
+main "$@"
