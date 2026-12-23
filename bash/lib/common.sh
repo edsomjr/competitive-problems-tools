@@ -45,6 +45,9 @@ readonly CP_TOOLS_ERR_INVALID_COMMAND=3
 readonly CP_TOOLS_ERR_MISSING_ARGUMENT=4
 readonly CP_TOOLS_ERR_NOT_IMPLEMENTED=5
 readonly CP_TOOLS_ERR_INVALID_LANGUAGE=6
+readonly CP_TOOLS_ERR_CREATE_DIR=10
+readonly CP_TOOLS_ERR_COPY_DIR=11
+readonly CP_TOOLS_ERR_MISSING_TEMPLATES=12
 
 # Registered commands (order preserved in help output).
 readonly -a CP_TOOLS_COMMANDS=(

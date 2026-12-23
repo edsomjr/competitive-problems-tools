@@ -41,6 +41,8 @@ source "${CP_TOOLS_BASH_DIR}/lib/common.sh"
 source "${CP_TOOLS_BASH_DIR}/lib/message.sh"
 # shellcheck source=bash/lib/cli.sh
 source "${CP_TOOLS_BASH_DIR}/lib/cli.sh"
+# shellcheck source=bash/lib/fs.sh
+source "${CP_TOOLS_BASH_DIR}/lib/fs.sh"
 
 _cp_tools_is_command() {
     local candidate="$1"
