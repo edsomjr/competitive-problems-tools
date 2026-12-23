@@ -115,3 +115,7 @@ $ ./cp-run_tests
 * C++17
 * GCC v.10.2.0
 * LaTeX
+
+## Instalação (versão Bash)
+
+Para funcionar ao digitar cp-tools2 de qualquer diretório, o script também pode ser colocado no PATH (por symlink em /usr/local/bin/cp-tools2, por exemplo) e scripts/cp-tools2-completion.sh copiado para /etc/bash_completion.d/ (ou carregado no ~/.bashrc).
