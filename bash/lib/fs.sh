@@ -59,3 +59,20 @@ fs_copy_dir_no_clobber() {
 
     return 0
 }
+
+# Remove a directory tree if it exists.
+fs_remove_dir() {
+    local path="$1"
+    CP_TOOLS_FS_ERROR=""
+
+    if [[ -z "$path" ]]; then
+        CP_TOOLS_FS_ERROR="Directory path must not be empty."
+        return 1
+    fi
+
+    if ! CP_TOOLS_FS_ERROR="$(rm -rf -- "$path" 2>&1)"; then
+        return 1
+    fi
+
+    return 0
+}

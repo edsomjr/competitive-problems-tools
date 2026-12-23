@@ -69,10 +69,6 @@ test_cptools2_stub_commands() {
     assert_rc 5 "check stub rc" || return 1
     assert_contains "$LAST_STDERR" "checker tests" "check grouped opts" || return 1
 
-    run_cmd "$CP_TOOLS2" clean -w foo
-    assert_rc 5 "clean stub rc" || return 1
-    assert_contains "$LAST_STDERR" "--working-dir=foo" "clean working-dir" || return 1
-
     run_cmd "$CP_TOOLS2" gentex -g en_US --no-author
     assert_rc 5 "gentex stub rc" || return 1
     assert_contains "$LAST_STDERR" "--lang=en_US" "gentex lang" || return 1
