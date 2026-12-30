@@ -52,6 +52,22 @@ config_get() {
     return 0
 }
 
+# Print a boolean value ("true" or "false") at jq path without treating false as null.
+config_get_bool() {
+    local jq_expr="$1"
+    local default_val="${2:-false}"
+    local file="${3:-$CP_TOOLS_CONFIG_FILE}"
+    local result
+
+    result="$(jq -r --arg def "$default_val" "if (${jq_expr}) == null then \$def else (${jq_expr}) end" "$file" 2>/dev/null)" || {
+        printf '%s\n' "$default_val"
+        return 1
+    }
+
+    printf '%s\n' "$result"
+    return 0
+}
+
 # Run an arbitrary jq raw-output query against config file.
 config_query() {
     local jq_expr="$1"

@@ -62,6 +62,19 @@ readonly CP_TOOLS_ERR_CHECK_INVALID_INPUT=33
 readonly CP_TOOLS_ERR_CHECK_TEST_FAILED=34
 readonly CP_TOOLS_ERR_CHECK_MISSING_IO=35
 readonly CP_TOOLS_ERR_CHECK_MISSING_SOLUTION=36
+readonly CP_TOOLS_ERR_GENTEX_CLASSES_DIR=40
+readonly CP_TOOLS_ERR_GENTEX_INVALID_OUTFILE=41
+readonly CP_TOOLS_ERR_GENPDF_BUILD=42
+readonly CP_TOOLS_ERR_GENPDF_INVALID_OUTFILE=43
+# Judge verdicts (50..57 range avoids colliding with CLI/infra error codes).
+readonly CP_TOOLS_VERDICT_AC=0
+readonly CP_TOOLS_VERDICT_PE=51
+readonly CP_TOOLS_VERDICT_WA=52
+readonly CP_TOOLS_VERDICT_TLE=53
+readonly CP_TOOLS_VERDICT_MLE=54
+readonly CP_TOOLS_VERDICT_RTE=55
+readonly CP_TOOLS_VERDICT_UNDEF=56
+readonly CP_TOOLS_VERDICT_CE=57
 
 # Registered commands (order preserved in help output).
 readonly -a CP_TOOLS_COMMANDS=(

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stub handler for the 'genpdf' command.
+# Implementation of the 'genpdf' command.
 
 cmd_genpdf_usage() {
     printf 'Usage: %s genpdf [-h | --help] [-o | --output <outfile>] [-b | --label <label>] [-c | --class <doc_class>] [-g | --lang <lang>] [-l | --list] [-t | --tutorial] [--no-author] [--no-contest]\n' "$CP_TOOLS_NAME"
@@ -22,6 +22,69 @@ Options:
     --no-author           Omits problem's author.
     --no-contest          Omits problem's contest.
 EOF
+}
+
+_cmd_genpdf_build() {
+    local doc_class="$1"
+    local lang="$2"
+    local include_author="$3"
+    local include_contest="$4"
+    local label="$5"
+    local outfile="$6"
+    local tutorial="$7"
+
+    local out_dir
+    out_dir="$(dirname "$outfile")"
+    if [[ -d "$outfile" || ! -d "$out_dir" || ! -w "$out_dir" ]]; then
+        msg_failure "genpdf: can't write output file '${outfile}'!"
+        return "$CP_TOOLS_ERR_GENPDF_INVALID_OUTFILE"
+    fi
+
+    if ! fs_make_dir "$CP_TOOLS_BUILD_DIR"; then
+        msg_failure "Error creating dir '${CP_TOOLS_BUILD_DIR}'!"
+        [[ -n "$CP_TOOLS_FS_ERROR" ]] && msg_trace "$CP_TOOLS_FS_ERROR"
+        return "$CP_TOOLS_ERR_CREATE_DIR"
+    fi
+
+    local base="problem"
+    local generator_fn="latex_generate_problem"
+    if [[ $tutorial -eq 1 ]]; then
+        base="tutorial"
+        generator_fn="latex_generate_tutorial"
+    fi
+
+    local tex_file="${CP_TOOLS_BUILD_DIR}/${base}.tex"
+    local pdf_file="${CP_TOOLS_BUILD_DIR}/${base}.pdf"
+    local tmp_tex rc=0
+
+    tmp_tex="$(mktemp)"
+    "$generator_fn" "$doc_class" "$lang" "$include_author" "$include_contest" "$label" >"$tmp_tex" || rc=$?
+    if [[ $rc -ne 0 ]]; then
+        rm -f -- "$tmp_tex"
+        msg_failure "Error generating the LaTeX file '${tex_file}'!"
+        return "$rc"
+    fi
+
+    rm -f -- "$tex_file" "$pdf_file"
+    mv -- "$tmp_tex" "$tex_file"
+
+    rc=0
+    latex_build_pdf "$pdf_file" "$tex_file" || rc=$?
+    if [[ $rc -ne 0 ]]; then
+        msg_failure "Error generating the PDF file '${pdf_file}'!"
+        [[ -n "$CP_TOOLS_LATEX_ERROR" ]] && msg_trace "$CP_TOOLS_LATEX_ERROR"
+        return "$rc"
+    fi
+
+    local cp_err=""
+    if ! cp_err="$(cp -- "$pdf_file" "$outfile" 2>&1)"; then
+        msg_failure "Error copying PDF file '${pdf_file}' to '${outfile}'!"
+        [[ -n "$cp_err" ]] && msg_trace "$cp_err"
+        return "$CP_TOOLS_ERR_GENPDF_INVALID_OUTFILE"
+    fi
+
+    msg_success "File '${outfile}' generated."
+    return "$CP_TOOLS_OK"
 }
 
 cmd_genpdf() {
@@ -51,7 +114,7 @@ cmd_genpdf() {
                 shift
                 ;;
             -b|--label)
-                if [[ $# -lt 2 ]]; then
+                if [[ $# -lt 2 || -z "$2" ]]; then
                     cp_tools_missing_arg "genpdf" "$1"
                     cmd_genpdf_usage >&2
                     return "$CP_TOOLS_ERR_MISSING_ARGUMENT"
@@ -61,10 +124,15 @@ cmd_genpdf() {
                 ;;
             --label=*)
                 label="${1#*=}"
+                if [[ -z "$label" ]]; then
+                    cp_tools_missing_arg "genpdf" "--label"
+                    cmd_genpdf_usage >&2
+                    return "$CP_TOOLS_ERR_MISSING_ARGUMENT"
+                fi
                 shift
                 ;;
             -c|--class)
-                if [[ $# -lt 2 ]]; then
+                if [[ $# -lt 2 || -z "$2" ]]; then
                     cp_tools_missing_arg "genpdf" "$1"
                     cmd_genpdf_usage >&2
                     return "$CP_TOOLS_ERR_MISSING_ARGUMENT"
@@ -74,10 +142,15 @@ cmd_genpdf() {
                 ;;
             --class=*)
                 doc_class="${1#*=}"
+                if [[ -z "$doc_class" ]]; then
+                    cp_tools_missing_arg "genpdf" "--class"
+                    cmd_genpdf_usage >&2
+                    return "$CP_TOOLS_ERR_MISSING_ARGUMENT"
+                fi
                 shift
                 ;;
             -g|--lang)
-                if [[ $# -lt 2 ]]; then
+                if [[ $# -lt 2 || -z "$2" ]]; then
                     cp_tools_missing_arg "genpdf" "$1"
                     cmd_genpdf_usage >&2
                     return "$CP_TOOLS_ERR_MISSING_ARGUMENT"
@@ -87,10 +160,15 @@ cmd_genpdf() {
                 ;;
             --lang=*)
                 lang="${1#*=}"
+                if [[ -z "$lang" ]]; then
+                    cp_tools_missing_arg "genpdf" "--lang"
+                    cmd_genpdf_usage >&2
+                    return "$CP_TOOLS_ERR_MISSING_ARGUMENT"
+                fi
                 shift
                 ;;
             -o|--output)
-                if [[ $# -lt 2 ]]; then
+                if [[ $# -lt 2 || -z "$2" ]]; then
                     cp_tools_missing_arg "genpdf" "$1"
                     cmd_genpdf_usage >&2
                     return "$CP_TOOLS_ERR_MISSING_ARGUMENT"
@@ -100,10 +178,20 @@ cmd_genpdf() {
                 ;;
             --output=*)
                 outfile="${1#*=}"
+                if [[ -z "$outfile" ]]; then
+                    cp_tools_missing_arg "genpdf" "--output"
+                    cmd_genpdf_usage >&2
+                    return "$CP_TOOLS_ERR_MISSING_ARGUMENT"
+                fi
                 shift
                 ;;
             --)
                 shift
+                if [[ $# -gt 0 ]]; then
+                    msg_failure "genpdf: unexpected argument '$1'"
+                    cmd_genpdf_usage >&2
+                    return "$CP_TOOLS_ERR_INVALID_OPTION"
+                fi
                 break
                 ;;
             -*)
@@ -119,13 +207,22 @@ cmd_genpdf() {
         esac
     done
 
-    case "$lang" in
-        en_US|pt_BR) ;;
-        *)
-            msg_failure "genpdf: language '$lang' not found or unsupported"
-            return "$CP_TOOLS_ERR_INVALID_LANGUAGE"
-            ;;
-    esac
+    if [[ $list_classes -eq 1 ]]; then
+        latex_list_classes
+        return $?
+    fi
+
+    if ! latex_validate_language "$lang"; then
+        msg_failure "genpdf: language '${lang}' not found or unsupported"
+        return "$CP_TOOLS_ERR_INVALID_LANGUAGE"
+    fi
+
+    local cfg_rc=0
+    config_validate "$CP_TOOLS_CONFIG_FILE" || cfg_rc=$?
+    if [[ $cfg_rc -ne 0 ]]; then
+        msg_failure "$CP_TOOLS_CONFIG_ERROR"
+        return "$cfg_rc"
+    fi
 
     if [[ -z "$outfile" ]]; then
         if [[ $tutorial -eq 1 ]]; then
@@ -135,16 +232,5 @@ cmd_genpdf() {
         fi
     fi
 
-    local -a summary=(
-        "--output=$outfile"
-        "--label=$label"
-        "--class=$doc_class"
-        "--lang=$lang"
-    )
-    [[ $list_classes -eq 1 ]] && summary+=("--list")
-    [[ $tutorial -eq 1 ]] && summary+=("--tutorial")
-    [[ $include_author -eq 0 ]] && summary+=("--no-author")
-    [[ $include_contest -eq 0 ]] && summary+=("--no-contest")
-
-    cp_tools_stub "genpdf" "${summary[@]}"
+    _cmd_genpdf_build "$doc_class" "$lang" "$include_author" "$include_contest" "$label" "$outfile" "$tutorial"
 }

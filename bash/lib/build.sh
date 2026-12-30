@@ -128,3 +128,69 @@ run_program() {
     rm -f -- "$cap_file"
     return "$rc"
 }
+
+# Profile results populated by profile_program.
+CP_TOOLS_PROFILE_ELAPSED="0.000000"
+CP_TOOLS_PROFILE_MEMORY="0.000"
+
+# Execute a program measuring wall-clock time (seconds) and peak RSS memory (MB).
+# Uses /usr/bin/time -v when available; falls back to date +%s%N for timing.
+# Usage: profile_program <program> <infile> <outfile> <timeout_s> [args...]
+profile_program() {
+    local program="$1"
+    local infile="$2"
+    local outfile="$3"
+    local timeout_s="$4"
+    shift 4
+
+    CP_TOOLS_PROFILE_ELAPSED="0.000000"
+    CP_TOOLS_PROFILE_MEMORY="0.000"
+    CP_TOOLS_RUN_OUTPUT=""
+
+    local -a cmd=("$program" "$@")
+    if [[ -n "$timeout_s" && "$timeout_s" != "0" ]]; then
+        cmd=(timeout "${timeout_s}s" "${cmd[@]}")
+    fi
+
+    local has_gnu_time=0
+    local time_file=""
+    local cap_file=""
+    if [[ -x /usr/bin/time ]]; then
+        has_gnu_time=1
+        time_file="$(mktemp)"
+        cmd=(/usr/bin/time -v -o "$time_file" "${cmd[@]}")
+    fi
+
+    cap_file="$(mktemp)"
+    local t_start t_end rc=0
+    t_start="$(date +%s%N)"
+
+    if [[ -n "$infile" && -n "$outfile" ]]; then
+        "${cmd[@]}" <"$infile" >"$outfile" 2>"$cap_file" || rc=$?
+    elif [[ -n "$infile" ]]; then
+        "${cmd[@]}" <"$infile" >"$cap_file" 2>&1 || rc=$?
+    elif [[ -n "$outfile" ]]; then
+        "${cmd[@]}" >"$outfile" 2>"$cap_file" || rc=$?
+    else
+        "${cmd[@]}" >"$cap_file" 2>&1 || rc=$?
+    fi
+
+    t_end="$(date +%s%N)"
+    CP_TOOLS_RUN_OUTPUT="$(<"$cap_file")"
+    rm -f -- "$cap_file"
+
+    if [[ "$t_start" =~ ^[0-9]+$ && "$t_end" =~ ^[0-9]+$ ]]; then
+        CP_TOOLS_PROFILE_ELAPSED="$(LC_ALL=C awk -v s="$t_start" -v e="$t_end" 'BEGIN { printf "%.6f", (e - s) / 1000000000.0 }')"
+    fi
+
+    if [[ $has_gnu_time -eq 1 && -f "$time_file" ]]; then
+        local max_rss_kb
+        max_rss_kb="$(awk -F: '/Maximum resident set size/ { gsub(/[^0-9]/, "", $2); print $2; exit }' "$time_file")"
+        rm -f -- "$time_file"
+        if [[ "$max_rss_kb" =~ ^[0-9]+$ ]]; then
+            CP_TOOLS_PROFILE_MEMORY="$(LC_ALL=C awk -v kb="$max_rss_kb" 'BEGIN { printf "%.3f", kb / 1024.0 }')"
+        fi
+    fi
+
+    return "$rc"
+}

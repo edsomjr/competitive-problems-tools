@@ -64,24 +64,12 @@ test_cptools2_command_help_pages() {
     done
 }
 
-test_cptools2_stub_commands() {
-    run_cmd "$CP_TOOLS2" gentex -g en_US --no-author
-    assert_rc 5 "gentex stub rc" || return 1
-    assert_contains "$LAST_STDERR" "--lang=en_US" "gentex lang" || return 1
-
-    run_cmd "$CP_TOOLS2" gentex -g fr_FR
-    assert_rc 6 "gentex invalid lang rc" || return 1
-
-    run_cmd "$CP_TOOLS2" genpdf -t
-    assert_rc 5 "genpdf tutorial stub rc" || return 1
-    assert_contains "$LAST_STDERR" "--output=tutorial.pdf" "genpdf tutorial out" || return 1
-
+test_cptools2_judge_arg_validation() {
     run_cmd "$CP_TOOLS2" judge
     assert_rc 4 "judge missing arg rc" || return 1
 
-    run_cmd "$CP_TOOLS2" judge solutions/ac.cpp
-    assert_rc 5 "judge stub rc" || return 1
-    assert_contains "$LAST_STDERR" "solutions/ac.cpp" "judge arg"
+    run_cmd "$CP_TOOLS2" judge a.cpp b.cpp
+    assert_rc 2 "judge extra arg rc" || return 1
 }
 
 test_cptools2_symlink_resolution() {
@@ -100,5 +88,5 @@ run_test "-v and --version" test_cptools2_version_flags
 run_test "grouped -hv / -vh first wins" test_cptools2_grouped_flags_first_wins
 run_test "invalid option and command" test_cptools2_invalid_option_and_command
 run_test "all commands expose --help" test_cptools2_command_help_pages
-run_test "stub commands parse options" test_cptools2_stub_commands
+run_test "judge validates positional arguments" test_cptools2_judge_arg_validation
 run_test "symlink invocation resolves root" test_cptools2_symlink_resolution

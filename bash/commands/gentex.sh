@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stub handler for the 'gentex' command.
+# Implementation of the 'gentex' command.
 
 cmd_gentex_usage() {
     printf 'Usage: %s gentex [-h | --help] [-o | --output <outfile>] [-b | --label <label>] [-c | --class <doc_class>] [-g | --lang <lang>] [-l | --list] [-t | --tutorial] [--no-author] [--no-contest]\n' "$CP_TOOLS_NAME"
@@ -51,7 +51,7 @@ cmd_gentex() {
                 shift
                 ;;
             -b|--label)
-                if [[ $# -lt 2 ]]; then
+                if [[ $# -lt 2 || -z "$2" ]]; then
                     cp_tools_missing_arg "gentex" "$1"
                     cmd_gentex_usage >&2
                     return "$CP_TOOLS_ERR_MISSING_ARGUMENT"
@@ -61,10 +61,15 @@ cmd_gentex() {
                 ;;
             --label=*)
                 label="${1#*=}"
+                if [[ -z "$label" ]]; then
+                    cp_tools_missing_arg "gentex" "--label"
+                    cmd_gentex_usage >&2
+                    return "$CP_TOOLS_ERR_MISSING_ARGUMENT"
+                fi
                 shift
                 ;;
             -c|--class)
-                if [[ $# -lt 2 ]]; then
+                if [[ $# -lt 2 || -z "$2" ]]; then
                     cp_tools_missing_arg "gentex" "$1"
                     cmd_gentex_usage >&2
                     return "$CP_TOOLS_ERR_MISSING_ARGUMENT"
@@ -74,10 +79,15 @@ cmd_gentex() {
                 ;;
             --class=*)
                 doc_class="${1#*=}"
+                if [[ -z "$doc_class" ]]; then
+                    cp_tools_missing_arg "gentex" "--class"
+                    cmd_gentex_usage >&2
+                    return "$CP_TOOLS_ERR_MISSING_ARGUMENT"
+                fi
                 shift
                 ;;
             -g|--lang)
-                if [[ $# -lt 2 ]]; then
+                if [[ $# -lt 2 || -z "$2" ]]; then
                     cp_tools_missing_arg "gentex" "$1"
                     cmd_gentex_usage >&2
                     return "$CP_TOOLS_ERR_MISSING_ARGUMENT"
@@ -87,10 +97,15 @@ cmd_gentex() {
                 ;;
             --lang=*)
                 lang="${1#*=}"
+                if [[ -z "$lang" ]]; then
+                    cp_tools_missing_arg "gentex" "--lang"
+                    cmd_gentex_usage >&2
+                    return "$CP_TOOLS_ERR_MISSING_ARGUMENT"
+                fi
                 shift
                 ;;
             -o|--output)
-                if [[ $# -lt 2 ]]; then
+                if [[ $# -lt 2 || -z "$2" ]]; then
                     cp_tools_missing_arg "gentex" "$1"
                     cmd_gentex_usage >&2
                     return "$CP_TOOLS_ERR_MISSING_ARGUMENT"
@@ -100,10 +115,20 @@ cmd_gentex() {
                 ;;
             --output=*)
                 outfile="${1#*=}"
+                if [[ -z "$outfile" ]]; then
+                    cp_tools_missing_arg "gentex" "--output"
+                    cmd_gentex_usage >&2
+                    return "$CP_TOOLS_ERR_MISSING_ARGUMENT"
+                fi
                 shift
                 ;;
             --)
                 shift
+                if [[ $# -gt 0 ]]; then
+                    msg_failure "gentex: unexpected argument '$1'"
+                    cmd_gentex_usage >&2
+                    return "$CP_TOOLS_ERR_INVALID_OPTION"
+                fi
                 break
                 ;;
             -*)
@@ -119,24 +144,49 @@ cmd_gentex() {
         esac
     done
 
-    case "$lang" in
-        en_US|pt_BR) ;;
-        *)
-            msg_failure "gentex: language '$lang' not found or unsupported"
-            return "$CP_TOOLS_ERR_INVALID_LANGUAGE"
-            ;;
-    esac
+    if [[ $list_classes -eq 1 ]]; then
+        latex_list_classes
+        return $?
+    fi
 
-    local -a summary=(
-        "--label=$label"
-        "--class=$doc_class"
-        "--lang=$lang"
-    )
-    [[ -n "$outfile" ]] && summary+=("--output=$outfile")
-    [[ $list_classes -eq 1 ]] && summary+=("--list")
-    [[ $tutorial -eq 1 ]] && summary+=("--tutorial")
-    [[ $include_author -eq 0 ]] && summary+=("--no-author")
-    [[ $include_contest -eq 0 ]] && summary+=("--no-contest")
+    if ! latex_validate_language "$lang"; then
+        msg_failure "gentex: language '${lang}' not found or unsupported"
+        return "$CP_TOOLS_ERR_INVALID_LANGUAGE"
+    fi
 
-    cp_tools_stub "gentex" "${summary[@]}"
+    local cfg_rc=0
+    config_validate "$CP_TOOLS_CONFIG_FILE" || cfg_rc=$?
+    if [[ $cfg_rc -ne 0 ]]; then
+        msg_failure "$CP_TOOLS_CONFIG_ERROR"
+        return "$cfg_rc"
+    fi
+
+    local generator_fn="latex_generate_problem"
+    [[ $tutorial -eq 1 ]] && generator_fn="latex_generate_tutorial"
+
+    if [[ -n "$outfile" ]]; then
+        local out_dir tmp_out rc=0
+        out_dir="$(dirname "$outfile")"
+        if [[ -d "$outfile" || ! -d "$out_dir" || ! -w "$out_dir" ]]; then
+            msg_failure "gentex: can't write output file '${outfile}'!"
+            return "$CP_TOOLS_ERR_GENTEX_INVALID_OUTFILE"
+        fi
+
+        tmp_out="$(mktemp)"
+        "$generator_fn" "$doc_class" "$lang" "$include_author" "$include_contest" "$label" >"$tmp_out" || rc=$?
+        if [[ $rc -ne 0 ]]; then
+            rm -f -- "$tmp_out"
+            return "$rc"
+        fi
+
+        if ! mv -- "$tmp_out" "$outfile" 2>/dev/null; then
+            rm -f -- "$tmp_out"
+            msg_failure "gentex: can't write output file '${outfile}'!"
+            return "$CP_TOOLS_ERR_GENTEX_INVALID_OUTFILE"
+        fi
+
+        return "$CP_TOOLS_OK"
+    fi
+
+    "$generator_fn" "$doc_class" "$lang" "$include_author" "$include_contest" "$label"
 }
