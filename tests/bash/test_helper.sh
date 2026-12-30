@@ -8,21 +8,23 @@ LAST_STDOUT=""
 LAST_STDERR=""
 
 # Temporary directories created during tests (cleaned up on exit).
-_TEST_TMPDIRS=()
+_TEST_TMPDIRS_FILE="$(mktemp "${TMPDIR:-/tmp}/cp-tools2-tmpdirs.XXXXXX")"
 
 cleanup_tmpdirs() {
     local d
-    for d in "${_TEST_TMPDIRS[@]}"; do
-        [[ -n "$d" && -d "$d" ]] && rm -rf -- "$d"
-    done
-    _TEST_TMPDIRS=()
+    if [[ -f "$_TEST_TMPDIRS_FILE" ]]; then
+        while IFS= read -r d; do
+            [[ -n "$d" && -d "$d" ]] && rm -rf -- "$d"
+        done < "$_TEST_TMPDIRS_FILE"
+        rm -f -- "$_TEST_TMPDIRS_FILE"
+    fi
 }
 trap cleanup_tmpdirs EXIT
 
 make_tmpdir() {
     local d
     d="$(mktemp -d "${TMPDIR:-/tmp}/cp-tools2-test.XXXXXX")"
-    _TEST_TMPDIRS+=("$d")
+    printf '%s\n' "$d" >> "$_TEST_TMPDIRS_FILE"
     printf '%s\n' "$d"
 }
 

@@ -65,10 +65,6 @@ test_cptools2_command_help_pages() {
 }
 
 test_cptools2_stub_commands() {
-    run_cmd "$CP_TOOLS2" check -ct
-    assert_rc 5 "check stub rc" || return 1
-    assert_contains "$LAST_STDERR" "checker tests" "check grouped opts" || return 1
-
     run_cmd "$CP_TOOLS2" gentex -g en_US --no-author
     assert_rc 5 "gentex stub rc" || return 1
     assert_contains "$LAST_STDERR" "--lang=en_US" "gentex lang" || return 1

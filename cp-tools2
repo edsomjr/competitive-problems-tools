@@ -43,6 +43,12 @@ source "${CP_TOOLS_BASH_DIR}/lib/message.sh"
 source "${CP_TOOLS_BASH_DIR}/lib/cli.sh"
 # shellcheck source=bash/lib/fs.sh
 source "${CP_TOOLS_BASH_DIR}/lib/fs.sh"
+# shellcheck source=bash/lib/config.sh
+source "${CP_TOOLS_BASH_DIR}/lib/config.sh"
+# shellcheck source=bash/lib/build.sh
+source "${CP_TOOLS_BASH_DIR}/lib/build.sh"
+# shellcheck source=bash/lib/task.sh
+source "${CP_TOOLS_BASH_DIR}/lib/task.sh"
 
 _cp_tools_is_command() {
     local candidate="$1"
